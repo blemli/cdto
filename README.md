@@ -9,12 +9,24 @@ Finder Toolbar app to open the current directory in the Terminal.
 By Jay Tuley
 https://github.com/jbtule/cdto
 
+
+
 ### Usage:
 
-Download [Latest cdto.zip](https://github.com/jbtule/cdto/releases/latest)
+> [!IMPORTANT]
+>
+> This is a fork with a dirty hack to make it work in kitty terminal.
+>
+> compile & install it with:
+>
+> ```bash
+> cd "cd to ..." && xcodebuild -configuration Release -scheme "cd to" -derivedDataPath ./build && sudo cp -R ./build/Build/Products/Release/cd\ to.app /Applications/
+> ```
+>
+> 
 
 
-To install "cd to ....app" copy to your Applications folder, and then from the applications folder ⌘ drag it into the Finder toolbar or drag from another finder window to toolbar being customized.
+From the applications folder ⌘ drag it into the Finder toolbar or drag from another finder window to toolbar being customized.
 
 To use, just click on the new button and instantly opens a new terminal window.
 
@@ -93,7 +105,7 @@ Version 2.0 (2005)
  * Ported to objective-c using appscript, boosting launch & execution speed
  * properly resolves aliases
  * no longer shows icon in dock on launch
- 
+
 Version 1.0 (2003)
   * targeted Panther OS X 10.3
   * was applescript
