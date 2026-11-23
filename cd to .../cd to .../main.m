@@ -47,60 +47,33 @@ int main(int argc, const char * argv[]) {
             //[alert addButtonWithTitle:@"OK"];
             //[alert runModal];
             
-            // Check if Kitty is already running
-            NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
-            NSArray *runningApps = [workspace runningApplications];
-            BOOL kittyIsRunning = NO;
-            
-            for (NSRunningApplication *app in runningApps) {
-                if ([[app bundleIdentifier] isEqualToString:@"net.kovidgoyal.kitty"]) {
-                    kittyIsRunning = YES;
-                    break;
-                }
-            }
-            
-            // Create and execute the appropriate command
-            NSTask *task = [[NSTask alloc] init];
-            NSMutableArray *arguments = [NSMutableArray array];
-            
-            // Launch a new Kitty instance
-            [task setLaunchPath:@"/usr/local/bin/kitty"];
-            [arguments addObject:path];
-
-            /* if (kittyIsRunning) {
-                // If Kitty is running, create a new window/tab in the existing instance
-                [task setLaunchPath:@"/usr/local/bin/kitty"];
-                [arguments addObjectsFromArray:@[@"@", @"launch", @"--cwd", path]];
-            } else {
-                // Launch a new Kitty instance
-                [task setLaunchPath:@"/usr/local/bin/kitty"];
-                [arguments addObject:path];
-            } */
-            
-            [task setArguments:arguments];
-            
-            NSPipe *pipe = [NSPipe pipe];
-            [task setStandardOutput:pipe];
-            [task setStandardError:pipe];
-            
-            @try {
-                [task launch];
-                
-                // If needed, activate Kitty
-                [workspace launchAppWithBundleIdentifier:@"net.kovidgoyal.kitty"
-                                                 options:NSWorkspaceLaunchDefault
-                          additionalEventParamDescriptor:nil
-                                        launchIdentifier:nil];
-            } @catch (NSException *exception) {
-                NSLog(@"Failed to launch Kitty: %@", exception);
-                
-                // Show an alert if Kitty is not found
+            // Launch kitty via LaunchServices (not as a child process), so kitty is
+            // its own "responsible process". Otherwise macOS attributes every
+            // privacy prompt from the shell (e.g. 1Password's group container)
+            // to this ad-hoc signed app and keeps re-asking.
+            NSURL *kittyURL = [[NSWorkspace sharedWorkspace] URLForApplicationWithBundleIdentifier:@"net.kovidgoyal.kitty"];
+            if (kittyURL == nil) {
                 NSAlert *alert = [[NSAlert alloc] init];
                 [alert setMessageText:@"Could not launch Kitty terminal"];
-                [alert setInformativeText:@"Make sure Kitty is installed and available at /usr/local/bin/kitty"];
+                [alert setInformativeText:@"Make sure Kitty is installed."];
                 [alert addButtonWithTitle:@"OK"];
                 [alert runModal];
+                return 1;
             }
+
+            NSWorkspaceOpenConfiguration *cfg = [NSWorkspaceOpenConfiguration configuration];
+            cfg.createsNewApplicationInstance = YES;
+            cfg.activates = YES;
+            cfg.arguments = @[@"--directory", path];
+
+            dispatch_semaphore_t done = dispatch_semaphore_create(0);
+            [[NSWorkspace sharedWorkspace] openApplicationAtURL:kittyURL
+                                                  configuration:cfg
+                                              completionHandler:^(NSRunningApplication *app, NSError *error) {
+                if (error) NSLog(@"Failed to launch Kitty: %@", error);
+                dispatch_semaphore_signal(done);
+            }];
+            dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC));
         }
     }
     
